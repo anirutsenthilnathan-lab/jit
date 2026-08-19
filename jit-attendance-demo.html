@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JIT Attendance — Demo</title>
+<style>
+  :root{
+    --ink:#132433;
+    --ink-soft:#4b5f70;
+    --line:#dbe3e8;
+    --paper:#f6f8f9;
+    --card:#ffffff;
+    --navy:#1c3d5a;
+    --navy-deep:#0f2436;
+    --gold:#b9862f;
+    --present:#1f7a4d;
+    --present-bg:#e6f4ec;
+    --absent:#b3392f;
+    --absent-bg:#fbe9e7;
+    --notmarked:#8a97a3;
+    --notmarked-bg:#eef1f3;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  .topbar{
+    background:var(--navy-deep);
+    color:#fff;
+    padding:14px 22px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    font-size:14px;
+  }
+  .topbar .brand{
+    display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.3px;
+  }
+  .topbar .brand .mark{
+    width:28px;height:28px;border-radius:6px;
+    background:linear-gradient(135deg,var(--gold),#8f6421);
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:700;color:#1a1300;
+  }
+  .topbar .meta{opacity:.75;font-size:12.5px}
+  .topbar .who{display:flex;align-items:center;gap:12px}
+  .topbar button.link{
+    background:none;border:1px solid rgba(255,255,255,.25);color:#fff;
+    padding:6px 12px;border-radius:6px;font-size:12.5px;cursor:pointer;
+  }
+  .topbar button.link:hover{background:rgba(255,255,255,.1)}
+
+  .wrap{max-width:1080px;margin:0 auto;padding:26px 20px 60px;}
+
+  /* LOGIN */
+  .login-shell{
+    min-height:100vh;
+    display:flex;align-items:center;justify-content:center;
+    background:
+      radial-gradient(1100px 500px at 15% -10%, rgba(28,61,90,.10), transparent 60%),
+      var(--paper);
+    padding:24px;
+  }
+  .login-card{
+    width:100%;max-width:900px;background:var(--card);
+    border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    display:grid;grid-template-columns:1.05fr 1fr;
+    box-shadow:0 18px 50px -25px rgba(15,36,54,.35);
+  }
+  .login-left{
+    background:var(--navy-deep);color:#fff;padding:40px 34px;
+    display:flex;flex-direction:column;justify-content:space-between;
+    position:relative;
+  }
+  .login-left::before{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 2px, transparent 2px 26px);
+    pointer-events:none;
+  }
+  .login-left .mark-big{
+    width:46px;height:46px;border-radius:10px;
+    background:linear-gradient(135deg,var(--gold),#8f6421);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:18px;color:#1a1300;margin-bottom:22px;
+  }
+  .login-left h1{font-size:22px;margin:0 0 6px;font-weight:650;letter-spacing:.2px;}
+  .login-left p.sub{margin:0;color:#b9c6d1;font-size:13.5px;line-height:1.55;max-width:320px;}
+  .login-left .foot{font-size:11.5px;color:#7f92a2;position:relative;z-index:1;}
+
+  .login-right{padding:38px 34px;}
+  .role-toggle{
+    display:flex;background:var(--paper);border:1px solid var(--line);
+    border-radius:8px;padding:3px;margin-bottom:26px;
+  }
+  .role-toggle button{
+    flex:1;padding:9px 0;border:none;background:none;border-radius:6px;
+    font-size:13.5px;font-weight:600;color:var(--ink-soft);cursor:pointer;
+    transition:.15s;
+  }
+  .role-toggle button.active{background:var(--navy);color:#fff;}
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--ink-soft);
+    margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px;}
+  .field input,.field select{
+    width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;
+    font-size:14px;background:#fff;color:var(--ink);
+  }
+  .field input:focus,.field select:focus{outline:2px solid rgba(28,61,90,.25);border-color:var(--navy);}
+  .btn-primary{
+    width:100%;padding:12px 0;background:var(--navy);color:#fff;border:none;
+    border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;margin-top:6px;
+  }
+  .btn-primary:hover{background:var(--navy-deep);}
+  .hint{font-size:12px;color:var(--ink-soft);margin-top:14px;line-height:1.5;background:var(--paper);
+    border:1px solid var(--line);border-radius:8px;padding:10px 12px;}
+  .err{color:var(--absent);font-size:12.5px;margin-top:8px;display:none;}
+
+  /* SHARED */
+  h2.page-title{font-size:19px;margin:0 0 4px;font-weight:650;}
+  .subtext{color:var(--ink-soft);font-size:13px;margin:0 0 20px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media(max-width:640px){.grid-2{grid-template-columns:1fr;}}
+
+  /* STUDENT DASHBOARD */
+  .period-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:16px 0 22px;}
+  .period-cell{
+    border-radius:9px;padding:14px 10px;text-align:center;border:1px solid var(--line);
+  }
+  .period-cell .pnum{font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--ink-soft);text-transform:uppercase;}
+  .period-cell .pstat{font-size:15px;font-weight:700;margin-top:6px;}
+  .period-cell.present{background:var(--present-bg);border-color:#c6e6d3;}
+  .period-cell.present .pstat{color:var(--present);}
+  .period-cell.absent{background:var(--absent-bg);border-color:#f1c9c3;}
+  .period-cell.absent .pstat{color:var(--absent);}
+  .period-cell.notmarked{background:var(--notmarked-bg);border-color:var(--line);}
+  .period-cell.notmarked .pstat{color:var(--notmarked);}
+
+  .stat-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:24px;}
+  .stat-chip{
+    flex:1;min-width:110px;background:var(--card);border:1px solid var(--line);
+    border-radius:9px;padding:14px 16px;
+  }
+  .stat-chip .n{font-size:22px;font-weight:700;}
+  .stat-chip .l{font-size:11.5px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.4px;margin-top:2px;}
+  .stat-chip.present .n{color:var(--present);}
+  .stat-chip.absent .n{color:var(--absent);}
+  .stat-chip.pct .n{color:var(--navy);}
+
+  .hist-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:13.5px;}
+  .hist-row:last-child{border-bottom:none;}
+  .hist-date{font-weight:600;min-width:110px;}
+  .hist-codes{font-family:'SFMono-Regular',Consolas,monospace;letter-spacing:3px;font-size:13px;}
+  .code-p{color:var(--present);} .code-a{color:var(--absent);} .code-n{color:var(--notmarked);}
+
+  .month-select{display:flex;gap:8px;margin-bottom:18px;}
+  .month-select select{padding:8px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;}
+
+  /* STAFF DASHBOARD */
+  .period-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:16px 0 22px;}
+  .period-btn{
+    padding:16px 8px;border-radius:9px;border:1px solid var(--line);background:#fff;
+    cursor:pointer;text-align:center;transition:.12s;
+  }
+  .period-btn:hover{border-color:var(--navy);}
+  .period-btn .pn{font-size:12px;color:var(--ink-soft);font-weight:600;text-transform:uppercase;}
+  .period-btn .prog{font-size:13px;margin-top:6px;font-weight:600;}
+  .period-btn.done .prog{color:var(--present);}
+  .period-btn.partial .prog{color:var(--gold);}
+  .period-btn.empty .prog{color:var(--notmarked);}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;}
+  .toolbar input[type=text]{flex:1;min-width:180px;padding:9px 12px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;}
+  .toolbar input[type=date]{padding:8px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;}
+  .btn-secondary{
+    padding:9px 14px;background:#fff;border:1px solid var(--navy);color:var(--navy);
+    border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;
+  }
+  .btn-secondary:hover{background:#eef3f7;}
+  .btn-ghost{
+    padding:8px 12px;background:none;border:1px solid var(--line);color:var(--ink-soft);
+    border-radius:7px;font-size:12.5px;cursor:pointer;
+  }
+
+  table.stulist{width:100%;border-collapse:collapse;font-size:13.5px;}
+  table.stulist th{
+    text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;
+    color:var(--ink-soft);border-bottom:1px solid var(--line);padding:9px 8px;
+  }
+  table.stulist td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  table.stulist tr:hover td{background:#fafcfd;}
+  .roll{font-family:'SFMono-Regular',Consolas,monospace;font-size:12.5px;color:var(--ink-soft);}
+  .mark-btns{display:flex;gap:6px;}
+  .mbtn{
+    padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;
+    border:1px solid var(--line);background:#fff;color:var(--ink-soft);
+  }
+  .mbtn.p-active{background:var(--present);border-color:var(--present);color:#fff;}
+  .mbtn.a-active{background:var(--absent);border-color:var(--absent);color:#fff;}
+  .mbtn:not(.p-active):not(.a-active):hover{background:var(--paper);}
+
+  .save-bar{
+    position:sticky;bottom:0;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:12px 16px;margin-top:18px;display:flex;align-items:center;
+    justify-content:space-between;box-shadow:0 -6px 18px -14px rgba(0,0,0,.25);
+  }
+  .save-bar .status{font-size:12.5px;color:var(--ink-soft);}
+
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(15,36,54,.45);display:flex;align-items:center;
+    justify-content:center;z-index:50;padding:20px;
+  }
+  .modal{background:#fff;border-radius:12px;padding:26px;max-width:420px;width:100%;}
+  .modal h3{margin:0 0 14px;font-size:17px;}
+  .modal .sumrow{display:flex;justify-content:space-between;padding:7px 0;font-size:13.5px;border-bottom:1px solid var(--line);}
+  .modal .sumrow:last-child{border-bottom:none;}
+  .modal .sumrow b{font-weight:700;}
+  .modal-actions{display:flex;gap:10px;margin-top:18px;}
+  .modal-actions button{flex:1;padding:10px 0;border-radius:8px;font-size:13.5px;font-weight:600;cursor:pointer;}
+  .modal-actions .cancel{background:#fff;border:1px solid var(--line);color:var(--ink-soft);}
+  .modal-actions .confirm{background:var(--navy);border:1px solid var(--navy);color:#fff;}
+
+  .toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    background:var(--ink);color:#fff;padding:11px 20px;border-radius:8px;font-size:13.5px;
+    box-shadow:0 10px 30px -10px rgba(0,0,0,.4);z-index:60;
+  }
+
+  .tab-row{display:flex;gap:6px;margin-bottom:20px;border-bottom:1px solid var(--line);}
+  .tab-row button{
+    padding:10px 4px;margin-right:18px;background:none;border:none;font-size:13.5px;
+    font-weight:600;color:var(--ink-soft);cursor:pointer;border-bottom:2px solid transparent;
+    margin-bottom:-1px;
+  }
+  .tab-row button.active{color:var(--navy);border-bottom-color:var(--navy);}
+  .hidden{display:none !important;}
+  .badge-demo{
+    display:inline-block;background:#fff3d6;color:#7a5b00;border:1px solid #f0dca3;
+    font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;letter-spacing:.3px;
+    margin-left:8px;vertical-align:middle;
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginScreen" class="login-shell">
+  <div class="login-card">
+    <div class="login-left">
+      <div>
+        <div class="mark-big">JIT</div>
+        <h1>Jansons Institute of Technology</h1>
+        <p class="sub">7-period daily attendance — staff record it, students see exactly how it was recorded.</p>
+      </div>
+      <div class="foot">Demo build · in-memory data · resets on reload</div>
+    </div>
+    <div class="login-right">
+      <div class="role-toggle">
+        <button id="tabStudentLogin" class="active" onclick="setLoginRole('student')">Student</button>
+        <button id="tabStaffLogin" onclick="setLoginRole('staff')">Staff</button>
+      </div>
+
+      <div id="studentLoginFields">
+        <div class="field">
+          <label>Roll Number</label>
+          <select id="stuRollSelect"></select>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" placeholder="demo123" id="stuPass">
+        </div>
+      </div>
+
+      <div id="staffLoginFields" class="hidden">
+        <div class="field">
+          <label>College Email</label>
+          <select id="staffEmailSelect"></select>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" placeholder="demo123" id="staffPass">
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="attemptLogin()">Log In</button>
+      <div class="err" id="loginErr">Invalid credentials. Please check your Roll Number/Email and password.</div>
+      <div class="hint">Demo mode — pick any account from the dropdown and use password <b>demo123</b>. No real signup is wired up, matching the spec's "no public registration" rule.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP SHELL ================= -->
+<div id="appScreen" class="hidden">
+  <div class="topbar">
+    <div class="brand"><div class="mark">JIT</div> Attendance <span class="badge-demo">DEMO</span></div>
+    <div class="who">
+      <span class="meta" id="whoLabel"></span>
+      <button class="link" onclick="logout()">Log out</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div id="studentApp" class="hidden"></div>
+    <div id="staffApp" class="hidden"></div>
+  </div>
+</div>
+
+<div id="toastHost"></div>
+
+<script>
+/* =====================================================================
+   DEMO DATA MODEL
+   In-memory only. Mirrors the spec's shape: students / staff / attendance
+   with student+date+period uniqueness enforced in code.
+===================================================================== */
+const PERIODS = [1,2,3,4,5,6,7];
+const ORD = {1:'1st',2:'2nd',3:'3rd',4:'4th',5:'5th',6:'6th',7:'7th'};
+
+function pad(n){return n<10?'0'+n:''+n;}
+function fmtDate(d){ // yyyy-mm-dd
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+}
+function displayDate(iso){
+  const [y,m,d]=iso.split('-').map(Number);
+  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return `${d} ${months[m-1]} ${y}`;
+}
+
+const TODAY = new Date(2026,7,19); // 19 Aug 2026, per spec examples
+const TODAY_ISO = fmtDate(TODAY);
+
+const FIRST_NAMES = ["Aarav","Divya","Karthik","Priya","Manoj","Sneha","Arun","Meena","Ganesh","Lakshmi","Vignesh","Deepa","Suresh","Anitha","Ravi","Kavya","Naveen","Shalini","Bala","Pooja"];
+const LAST = ["Kumar","Raj","Prakash","Devi","Moorthy","Bala","Ram","Priya","Selvan","Nair"];
+
+function buildStudents(n){
+  const arr=[];
+  for(let i=1;i<=n;i++){
+    const roll = "23ECE" + String(i).padStart(3,'0');
+    const name = FIRST_NAMES[i % FIRST_NAMES.length] + " " + LAST[i % LAST.length];
+    arr.push({id:'s'+i, roll, name, dept:"ECE", year:2, semester:4});
+  }
+  return arr;
+}
+const STUDENTS = buildStudents(24); // smaller demo set of the 150-capacity design
+
+const STAFF = [
+  {id:'t1', name:'Dr. R. Meenakshi', email:'meenakshi.r@jit.ac.in'},
+  {id:'t2', name:'Prof. S. Vetriselvan', email:'vetriselvan.s@jit.ac.in'},
+];
+
+// attendance[dateISO][period][studentId] = {status:'PRESENT'|'ABSENT', staffId, updatedAt}
+const attendance = {};
+function ensureCell(dateISO, period){
+  attendance[dateISO] = attendance[dateISO] || {};
+  attendance[dateISO][period] = attendance[dateISO][period] || {};
+  return attendance[dateISO][period];
+}
+
+// seed some history so the demo isn't empty: last 6 working days, periods 1-7,
+// leaving today's later periods intentionally NOT MARKED as the spec requires.
+function seedHistory(){
+  const staffId = STAFF[0].id;
+  let cursor = new Date(TODAY);
+  let daysSeeded = 0;
+  let dayOffset = 0;
+  while(daysSeeded < 6){
+    dayOffset++;
+    const d = new Date(TODAY); d.setDate(TODAY.getDate() - dayOffset);
+    if(d.getDay()===0) continue; // skip Sunday
+    const iso = fmtDate(d);
+    STUDENTS.forEach(st=>{
+      for(const p of PERIODS){
+        const cell = ensureCell(iso,p);
+        const roll = Math.random();
+        cell[st.id] = {status: roll < 0.9 ? 'PRESENT' : 'ABSENT', staffId, updatedAt: iso+'T09:00:00+05:30'};
+      }
+    });
+    daysSeeded++;
+  }
+  // today: mark periods 1-4 fully, leave 5-7 not marked (matches spec's worked example)
+  for(const p of [1,2,3,4]){
+    const cell = ensureCell(TODAY_ISO,p);
+    STUDENTS.forEach((st,idx)=>{
+      // student s3 (index 2) is absent in period 3 to mirror the spec example
+      let status = 'PRESENT';
+      if(p===3 && idx===2) status='ABSENT';
+      if(p===4 && idx===7) status='ABSENT';
+      cell[st.id] = {status, staffId, updatedAt: TODAY_ISO+'T11:00:00+05:30'};
+    });
+  }
+}
+seedHistory();
+
+function getStatus(dateISO, period, studentId){
+  const cell = attendance[dateISO] && attendance[dateISO][period];
+  if(!cell || !cell[studentId]) return 'NOT_MARKED';
+  return cell[studentId].status;
+}
+
+function periodStats(dateISO, period){
+  const cell = attendance[dateISO] && attendance[dateISO][period] || {};
+  let present=0, absent=0;
+  STUDENTS.forEach(st=>{
+    const s = cell[st.id];
+    if(s && s.status==='PRESENT') present++;
+    else if(s && s.status==='ABSENT') absent++;
+  });
+  const marked = present+absent;
+  return {present, absent, marked, total: STUDENTS.length, notMarked: STUDENTS.length-marked};
+}
+
+function studentDayStats(dateISO, studentId){
+  let present=0, absent=0, notMarked=0;
+  PERIODS.forEach(p=>{
+    const s = getStatus(dateISO,p,studentId);
+    if(s==='PRESENT') present++;
+    else if(s==='ABSENT') absent++;
+    else notMarked++;
+  });
+  return {present, absent, notMarked};
+}
+
+function pct(present, absent){
+  const marked = present+absent;
+  return marked===0 ? null : Math.round((present/marked)*10000)/100;
+}
+
+function studentOverallStats(studentId, uptoISO){
+  let present=0, absent=0, notMarked=0;
+  Object.keys(attendance).forEach(dateISO=>{
+    if(dateISO > uptoISO) return;
+    PERIODS.forEach(p=>{
+      const s = getStatus(dateISO,p,studentId);
+      if(s==='PRESENT') present++;
+      else if(s==='ABSENT') absent++;
+    });
+  });
+  return {present, absent};
+}
+
+function studentMonthStats(studentId, year, month){ // month 0-indexed
+  let present=0, absent=0;
+  Object.keys(attendance).forEach(dateISO=>{
+    const [y,m] = dateISO.split('-').map(Number);
+    if(y===year && (m-1)===month){
+      PERIODS.forEach(p=>{
+        const s = getStatus(dateISO,p,studentId);
+        if(s==='PRESENT') present++;
+        else if(s==='ABSENT') absent++;
+      });
+    }
+  });
+  return {present, absent, marked: present+absent};
+}
+
+/* =====================================================================
+   SESSION / LOGIN
+===================================================================== */
+let session = null; // {role:'student'|'staff', id}
+let loginRole = 'student';
+
+function populateLoginSelects(){
+  const rollSel = document.getElementById('stuRollSelect');
+  rollSel.innerHTML = STUDENTS.map(s=>`<option value="${s.id}">${s.roll} — ${s.name}</option>`).join('');
+  const staffSel = document.getElementById('staffEmailSelect');
+  staffSel.innerHTML = STAFF.map(t=>`<option value="${t.id}">${t.email}</option>`).join('');
+}
+populateLoginSelects();
+
+function setLoginRole(role){
+  loginRole = role;
+  document.getElementById('tabStudentLogin').classList.toggle('active', role==='student');
+  document.getElementById('tabStaffLogin').classList.toggle('active', role==='staff');
+  document.getElementById('studentLoginFields').classList.toggle('hidden', role!=='student');
+  document.getElementById('staffLoginFields').classList.toggle('hidden', role!=='staff');
+  document.getElementById('loginErr').style.display='none';
+}
+
+function attemptLogin(){
+  const errEl = document.getElementById('loginErr');
+  if(loginRole==='student'){
+    const id = document.getElementById('stuRollSelect').value;
+    const pass = document.getElementById('stuPass').value;
+    if(pass!=='' && pass!=='demo123'){ errEl.style.display='block'; return; }
+    session = {role:'student', id};
+  } else {
+    const id = document.getElementById('staffEmailSelect').value;
+    const pass = document.getElementById('staffPass').value;
+    if(pass!=='' && pass!=='demo123'){ errEl.style.display='block'; return; }
+    session = {role:'staff', id};
+  }
+  errEl.style.display='none';
+  enterApp();
+}
+
+function logout(){
+  session = null;
+  document.getElementById('appScreen').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+  document.getElementById('stuPass').value='';
+  document.getElementById('staffPass').value='';
+}
+
+function enterApp(){
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('appScreen').classList.remove('hidden');
+  const who = document.getElementById('whoLabel');
+  if(session.role==='student'){
+    const st = STUDENTS.find(s=>s.id===session.id);
+    who.textContent = `${st.name} · ${st.roll}`;
+    document.getElementById('studentApp').classList.remove('hidden');
+    document.getElementById('staffApp').classList.add('hidden');
+    renderStudentApp();
+  } else {
+    const t = STAFF.find(s=>s.id===session.id);
+    who.textContent = `${t.name} · Staff`;
+    document.getElementById('staffApp').classList.remove('hidden');
+    document.getElementById('studentApp').classList.add('hidden');
+    staffState.selectedDate = TODAY_ISO;
+    staffState.selectedPeriod = null;
+    renderStaffApp();
+  }
+}
+
+function toast(msg){
+  const host = document.getElementById('toastHost');
+  const el = document.createElement('div');
+  el.className='toast';
+  el.textContent=msg;
+  host.appendChild(el);
+  setTimeout(()=>el.remove(), 2600);
+}
+
+/* =====================================================================
+   STUDENT APP
+===================================================================== */
+let studentTab = 'today';
+
+function renderStudentApp(){
+  const root = document.getElementById('studentApp');
+  const st = STUDENTS.find(s=>s.id===session.id);
+
+  root.innerHTML = `
+    <h2 class="page-title">Today's Attendance</h2>
+    <p class="subtext">${displayDate(TODAY_ISO)} · ${st.roll}</p>
+
+    <div class="tab-row">
+      <button class="${studentTab==='today'?'active':''}" onclick="setStudentTab('today')">Today</button>
+      <button class="${studentTab==='monthly'?'active':''}" onclick="setStudentTab('monthly')">Monthly</button>
+      <button class="${studentTab==='history'?'active':''}" onclick="setStudentTab('history')">History</button>
+    </div>
+
+    <div id="studentTabBody"></div>
+  `;
+  renderStudentTabBody();
+}
+
+function setStudentTab(tab){ studentTab = tab; renderStudentApp(); }
+
+function renderStudentTabBody(){
+  const body = document.getElementById('studentTabBody');
+  const st = STUDENTS.find(s=>s.id===session.id);
+
+  if(studentTab==='today'){
+    const day = studentDayStats(TODAY_ISO, st.id);
+    const p = pct(day.present, day.absent);
+    let cells = '';
+    PERIODS.forEach(per=>{
+      const s = getStatus(TODAY_ISO, per, st.id);
+      const cls = s==='PRESENT'?'present':(s==='ABSENT'?'absent':'notmarked');
+      const label = s==='PRESENT'?'PRESENT ✓':(s==='ABSENT'?'ABSENT ✕':'NOT MARKED —');
+      cells += `<div class="period-cell ${cls}"><div class="pnum">${ORD[per]} Period</div><div class="pstat">${label}</div></div>`;
+    });
+    body.innerHTML = `
+      <div class="period-grid">${cells}</div>
+      <div class="stat-row">
+        <div class="stat-chip present"><div class="n">${day.present}</div><div class="l">Present</div></div>
+        <div class="stat-chip absent"><div class="n">${day.absent}</div><div class="l">Absent</div></div>
+        <div class="stat-chip"><div class="n">${day.notMarked}</div><div class="l">Not Marked</div></div>
+        <div class="stat-chip pct"><div class="n">${p===null?'—':p+'%'}</div><div class="l">Today's %</div></div>
+      </div>
+      <div class="card">
+        <b style="font-size:13.5px;">Overall attendance</b>
+        <p class="subtext" style="margin:8px 0 0;">${renderOverall(st.id)}</p>
+      </div>
+    `;
+  }
+
+  if(studentTab==='monthly'){
+    const opts = ['2026-08','2026-07'];
+    const chosen = studentState.month || opts[0];
+    const [y,m] = chosen.split('-').map(Number);
+    const stats = studentMonthStats(st.id, y, m-1);
+    const p = pct(stats.present, stats.absent);
+    body.innerHTML = `
+      <div class="month-select">
+        <select onchange="studentState.month=this.value; renderStudentTabBody();">
+          ${opts.map(o=>`<option value="${o}" ${o===chosen?'selected':''}>${monthLabel(o)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="stat-row">
+        <div class="stat-chip present"><div class="n">${stats.present}</div><div class="l">Present</div></div>
+        <div class="stat-chip absent"><div class="n">${stats.absent}</div><div class="l">Absent</div></div>
+        <div class="stat-chip"><div class="n">${stats.marked}</div><div class="l">Marked Periods</div></div>
+        <div class="stat-chip pct"><div class="n">${p===null?'—':p+'%'}</div><div class="l">Attendance</div></div>
+      </div>
+    `;
+  }
+
+  if(studentTab==='history'){
+    const dates = Object.keys(attendance).filter(d=>d<=TODAY_ISO).sort().reverse().slice(0,10);
+    let rows = '';
+    dates.forEach(d=>{
+      let codes='';
+      PERIODS.forEach(p=>{
+        const s = getStatus(d,p,st.id);
+        if(s==='PRESENT') codes+='<span class="code-p">P</span>';
+        else if(s==='ABSENT') codes+='<span class="code-a">A</span>';
+        else codes+='<span class="code-n">-</span>';
+      });
+      rows += `<div class="hist-row"><span class="hist-date">${displayDate(d)}</span><span class="hist-codes">${codes}</span></div>`;
+    });
+    body.innerHTML = `
+      <div class="card">
+        ${rows || '<p class="subtext">No records yet.</p>'}
+      </div>
+      <p class="subtext" style="margin-top:12px;">P = Present &nbsp; A = Absent &nbsp; – = Not Marked</p>
+    `;
+  }
+}
+
+function monthLabel(ym){
+  const [y,m]=ym.split('-').map(Number);
+  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return `${months[m-1]} ${y}`;
+}
+
+function renderOverall(studentId){
+  const stats = studentOverallStats(studentId, TODAY_ISO);
+  const p = pct(stats.present, stats.absent);
+  return `${stats.present} present / ${stats.absent} absent across marked periods to date — <b>${p===null?'—':p+'%'}</b>`;
+}
+
+const studentState = {month:'2026-08'};
+
+/* =====================================================================
+   STAFF APP
+===================================================================== */
+const staffState = {
+  selectedDate: TODAY_ISO,
+  selectedPeriod: null,
+  search: '',
+  pendingConfirm: false,
+};
+
+function renderStaffApp(){
+  const root = document.getElementById('staffApp');
+  if(staffState.selectedPeriod===null){
+    renderStaffDashboard(root);
+  } else {
+    renderPeriodMarking(root);
+  }
+}
+
+function renderStaffDashboard(root){
+  let cards = '';
+  PERIODS.forEach(p=>{
+    const s = periodStats(staffState.selectedDate, p);
+    let cls='empty', label=`Not started`;
+    if(s.marked===s.total && s.total>0){ cls='done'; label=`Marked: ${s.marked}/${s.total}`; }
+    else if(s.marked>0){ cls='partial'; label=`Marked: ${s.marked}/${s.total}`; }
+    cards += `<div class="period-btn ${cls}" onclick="openPeriod(${p})">
+      <div class="pn">${ORD[p]} Period</div>
+      <div class="prog">${label}</div>
+    </div>`;
+  });
+
+  root.innerHTML = `
+    <h2 class="page-title">Staff Dashboard</h2>
+    <p class="subtext">${displayDate(staffState.selectedDate)} · Select a period to mark or review attendance</p>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="toolbar" style="margin-bottom:0;">
+        <label style="font-size:12.5px;color:var(--ink-soft);font-weight:600;">Date:</label>
+        <input type="date" value="${staffState.selectedDate}" max="${TODAY_ISO}" onchange="changeStaffDate(this.value)">
+      </div>
+    </div>
+
+    <div class="period-picker">${cards}</div>
+  `;
+}
+
+function changeStaffDate(v){
+  staffState.selectedDate = v || TODAY_ISO;
+  renderStaffApp();
+}
+
+function openPeriod(p){
+  staffState.selectedPeriod = p;
+  staffState.search = '';
+  renderStaffApp();
+}
+
+function backToDashboard(){
+  staffState.selectedPeriod = null;
+  renderStaffApp();
+}
+
+function renderPeriodMarking(root){
+  const dateISO = staffState.selectedDate;
+  const period = staffState.selectedPeriod;
+  const search = staffState.search.toLowerCase();
+  const filtered = STUDENTS.filter(s => s.roll.toLowerCase().includes(search) || s.name.toLowerCase().includes(search));
+  const stats = periodStats(dateISO, period);
+
+  let rows = filtered.map(s=>{
+    const status = getStatus(dateISO, period, s.id);
+    return `
+      <tr>
+        <td class="roll">${s.roll}</td>
+        <td>${s.name}</td>
+        <td>
+          <div class="mark-btns">
+            <button class="mbtn ${status==='PRESENT'?'p-active':''}" onclick="markOne('${s.id}','PRESENT')">Present</button>
+            <button class="mbtn ${status==='ABSENT'?'a-active':''}" onclick="markOne('${s.id}','ABSENT')">Absent</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+
+  const root2 = root;
+  root2.innerHTML = `
+    <button class="btn-ghost" onclick="backToDashboard()" style="margin-bottom:14px;">← Back to periods</button>
+    <h2 class="page-title">${ORD[period]} Period</h2>
+    <p class="subtext">${displayDate(dateISO)} · Marked ${stats.marked} / ${stats.total} · ${stats.present} present · ${stats.absent} absent</p>
+
+    <div class="toolbar">
+      <input type="text" placeholder="Search roll number or name…" value="${staffState.search}" oninput="staffState.search=this.value; renderStaffApp();">
+      <button class="btn-secondary" onclick="markAllPresent()">Mark All Present</button>
+    </div>
+
+    <div class="card" style="padding:0;overflow-x:auto;">
+      <table class="stulist">
+        <thead><tr><th>Roll No.</th><th>Student Name</th><th>Attendance</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="3" style="padding:16px;color:var(--ink-soft);">No students match that search.</td></tr>'}</tbody>
+      </table>
+    </div>
+
+    <div class="save-bar">
+      <span class="status">${stats.marked}/${stats.total} marked · ${stats.total-stats.marked} remaining</span>
+      <button class="btn-secondary" onclick="openConfirm()">Confirm &amp; Save</button>
+    </div>
+
+    ${staffState.pendingConfirm ? renderConfirmModal(dateISO, period) : ''}
+  `;
+}
+
+function markOne(studentId, status){
+  const cell = ensureCell(staffState.selectedDate, staffState.selectedPeriod);
+  cell[studentId] = {status, staffId: session.id, updatedAt: new Date().toISOString()};
+  renderStaffApp();
+}
+
+function markAllPresent(){
+  const cell = ensureCell(staffState.selectedDate, staffState.selectedPeriod);
+  STUDENTS.forEach(s=>{
+    // don't overwrite an existing ABSENT mark silently — only fill unmarked ones + flip present defaults
+    if(!cell[s.id] || cell[s.id].status!=='ABSENT'){
+      cell[s.id] = {status:'PRESENT', staffId: session.id, updatedAt: new Date().toISOString()};
+    }
+  });
+  toast('Marked all unset students as Present. Adjust individuals as needed.');
+  renderStaffApp();
+}
+
+function openConfirm(){
+  staffState.pendingConfirm = true;
+  renderStaffApp();
+}
+function closeConfirm(){
+  staffState.pendingConfirm = false;
+  renderStaffApp();
+}
+
+function renderConfirmModal(dateISO, period){
+  const s = periodStats(dateISO, period);
+  return `
+    <div class="modal-overlay" onclick="if(event.target===this) closeConfirm();">
+      <div class="modal">
+        <h3>Attendance Summary</h3>
+        <div class="sumrow"><span>Date</span><b>${displayDate(dateISO)}</b></div>
+        <div class="sumrow"><span>Period</span><b>${ORD[period]} Period</b></div>
+        <div class="sumrow"><span>Total Students</span><b>${s.total}</b></div>
+        <div class="sumrow"><span>Present</span><b style="color:var(--present)">${s.present}</b></div>
+        <div class="sumrow"><span>Absent</span><b style="color:var(--absent)">${s.absent}</b></div>
+        <div class="sumrow"><span>Not Marked</span><b style="color:var(--notmarked)">${s.notMarked}</b></div>
+        <div class="modal-actions">
+          <button class="cancel" onclick="closeConfirm()">Cancel</button>
+          <button class="confirm" onclick="confirmSave()">Confirm &amp; Save</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function confirmSave(){
+  staffState.pendingConfirm = false;
+  toast('Attendance successfully recorded.');
+  renderStaffApp();
+}
+</script>
+</body>
+</html>
